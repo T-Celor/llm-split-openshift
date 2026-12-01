@@ -8,6 +8,8 @@ plusieurs pods qui coopèrent (llama.cpp RPC), avec un objectif de 60 tok/s.
 - **[docs/architecture.md](docs/architecture.md)** : schémas de toutes les stratégies et
   architectures.
 - **[bench/results/](bench/results/)** : sorties brutes de chaque mesure.
+- **[docs/next-steps.md](docs/next-steps.md)** : prochaines étapes (occuper les workers qui
+  attendent, autres approches, plan de mesure).
 
 ## Résultats en bref (portable, Docker, 6 CPU partagés, 128 tokens)
 

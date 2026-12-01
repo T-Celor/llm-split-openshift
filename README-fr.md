@@ -5,7 +5,8 @@ Objectif : 60 tok/s, puis DSpark, puis Inkling-2-Mini-Ora-GGUF.
 
 Rien ici n'a été exécuté sur un cluster. Les débits du §2 sont des **estimations** ; les
 §10 et §11 donnent des **mesures** sur un portable (Docker). Schémas de toutes les
-architectures : [`docs/architecture.md`](docs/architecture.md).
+architectures : [`docs/architecture.md`](docs/architecture.md). Pistes et tests à venir :
+[`docs/next-steps.md`](docs/next-steps.md).
 
 ---
 
@@ -255,6 +256,7 @@ de chaque réponse.
 | `bench/run-bench.sh`, `bench/*-suite.sh` | Bench reproductible d'une configuration Compose ; suites Spark et MoE |
 | `bench/results/` | Sorties brutes de toutes les mesures des §10 et §11 |
 | `docs/architecture.md` | Schémas (Mermaid) de toutes les stratégies et architectures |
+| `docs/next-steps.md` | Temps mort du découpage par couches, autres approches, plan de mesure à venir |
 
 Avant d'appliquer :
 - remplacer `REGISTRY/llama-cpp-rpc:b12858` par l'image construite ;
