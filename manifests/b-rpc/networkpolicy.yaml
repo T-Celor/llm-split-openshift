@@ -1,0 +1,40 @@
+# Le protocole RPC de llama.cpp n'a ni authentification ni chiffrement :
+# seul le coordinateur peut joindre le port 50052 des workers.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: rpc-worker-ingress
+spec:
+  podSelector:
+    matchLabels:
+      app: rpc-worker
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app: llm-rpc-coordinator
+      ports:
+        - protocol: TCP
+          port: 50052
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: llm-rpc-coordinator-ingress
+spec:
+  podSelector:
+    matchLabels:
+      app: llm-rpc-coordinator
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              policy-group.network.openshift.io/ingress: ""
+        - podSelector: {}
+      ports:
+        - protocol: TCP
+          port: 8080

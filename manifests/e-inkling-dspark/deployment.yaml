@@ -1,0 +1,145 @@
+# Approche E : Inkling-2-Mini (MoE 26B, ~5,4B actifs) 2.6bpw sur un seul pod 4 vCPU,
+# avec le drafter DSpark publié par l'auteur. Flags repris de la carte du modèle.
+# DSpark : +~10 % mesuré par l'auteur sur du code (Apple M5), plus lent sur la prose.
+# Comparer avec et sans les 3 arguments -md / --spec-type / --spec-draft-n-max.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: llm-inkling
+  labels:
+    app: llm-inkling
+    app.kubernetes.io/part-of: llm
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: llm-inkling
+  template:
+    metadata:
+      labels:
+        app: llm-inkling
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              app: llm-inkling
+      containers:
+        - name: llama-server
+          image: REGISTRY/llama-cpp-rpc:b12858
+          args:
+            - -m
+            - /models/Inkling-2-Mini-Ora-2.6bpw.gguf
+            # Vision : décommenter les 2 lignes suivantes, puis vérifier dans les logs
+            # de démarrage que le décodage spéculatif DSpark reste actif avec --mmproj.
+            # - --mmproj
+            # - /models/mmproj-Inkling-2-Mini-BF16.gguf
+            - -md
+            - /models/dspark-Inkling-2-Mini-Q8_0.gguf
+            - --spec-type
+            - draft-dspark
+            - --spec-draft-n-max
+            - "2"
+            - --jinja
+            - --ctx-size
+            - "32768"        # partagé : 2 slots × 16384
+            - --chat-template-kwargs
+            - '{"reasoning_effort": "none"}'
+            - --threads
+            - "4"
+            - --parallel
+            - "2"
+            - --host
+            - 0.0.0.0
+            - --port
+            - "8080"
+            - --metrics
+          ports:
+            - name: http
+              containerPort: 8080
+          env:
+            - name: HOME
+              value: /tmp
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          resources:
+            # 8,45 Go de poids + 0,64 mmproj + 0,4 drafter + KV 32k + page cache du mmap.
+            requests:
+              cpu: "4"
+              memory: 14Gi
+            limits:
+              cpu: "4"
+              memory: 14Gi
+          startupProbe:
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: 10
+            failureThreshold: 90
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: 30
+            timeoutSeconds: 10
+            failureThreshold: 5
+          volumeMounts:
+            - name: models
+              mountPath: /models
+              readOnly: true
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: models
+          persistentVolumeClaim:
+            claimName: llm-models
+            readOnly: true
+        - name: tmp
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: llm-inkling
+spec:
+  selector:
+    app: llm-inkling
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: llm-inkling-ingress
+spec:
+  podSelector:
+    matchLabels:
+      app: llm-inkling
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              policy-group.network.openshift.io/ingress: ""
+        - podSelector: {}
+      ports:
+        - protocol: TCP
+          port: 8080

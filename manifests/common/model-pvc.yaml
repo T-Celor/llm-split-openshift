@@ -1,0 +1,16 @@
+# Volume partagé (RWX) qui contient les GGUF, monté en lecture seule par les pods d'inférence.
+# Taille : Spark Q4_K_M (~2,5 Go) + Q8_0 (~4,3 Go) + Inkling 2.6bpw (8,45 Go)
+#          + mmproj (0,64 Go) + drafter DSpark (0,4 Go) ≈ 16,5 Go, avec marge.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: llm-models
+  labels:
+    app.kubernetes.io/part-of: llm
+spec:
+  accessModes:
+    - ReadWriteMany
+  # storageClassName: ocs-storagecluster-cephfs   # à adapter (CephFS, NFS, EFS...)
+  resources:
+    requests:
+      storage: 30Gi

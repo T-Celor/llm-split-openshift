@@ -1,0 +1,21 @@
+# llama-server n'a pas d'authentification par défaut (option --api-key possible).
+# On n'ouvre le port 8080 qu'au routeur OpenShift et aux pods du namespace.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: llm-spark-ingress
+spec:
+  podSelector:
+    matchLabels:
+      app: llm-spark
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              policy-group.network.openshift.io/ingress: ""
+        - podSelector: {}
+      ports:
+        - protocol: TCP
+          port: 8080

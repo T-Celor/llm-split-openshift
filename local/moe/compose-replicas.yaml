@@ -1,0 +1,63 @@
+# Référence sans découpage : le modèle entier dans chaque conteneur.
+#   profil single   : 1 conteneur, 4 CPU, port 8082 (le « pod unique »)
+#   profil replicas : 2 conteneurs de 2 CPU derrière la passerelle Rust, port 8082
+#     MODEL=/models/granite-moe-1b-a400m-q4_k_m.gguf \
+#       docker compose -f local/moe/compose-replicas.yaml --profile replicas up -d
+name: llm-moe
+
+x-llama: &llama
+  image: local/llama-cpp-rpc:b12858
+  user: "1001:0"
+  read_only: true
+  tmpfs: [/tmp]
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  environment:
+    HOME: /tmp
+  volumes:
+    - llm-models:/models:ro
+  mem_limit: 3g
+  healthcheck:
+    test: ["CMD", "curl", "-fsS", "http://localhost:8080/health"]
+    interval: 5s
+    timeout: 3s
+    retries: 60
+
+services:
+  single:
+    <<: *llama
+    profiles: [single]
+    cpus: 4
+    ports: ["8082:8080"]
+    command: ["-m", "${MODEL:-/models/granite-moe-1b-a400m-q4_k_m.gguf}", "--host", "0.0.0.0",
+              "--port", "8080", "--threads", "4", "--parallel", "2", "-c", "8192", "--jinja"]
+
+  replica-0: &replica
+    <<: *llama
+    profiles: [replicas]
+    cpus: 2
+    command: ["-m", "${MODEL:-/models/granite-moe-1b-a400m-q4_k_m.gguf}", "--host", "0.0.0.0",
+              "--port", "8080", "--threads", "2", "--parallel", "1", "-c", "4096", "--jinja"]
+  replica-1:
+    <<: *replica
+
+  gateway:
+    image: local/llm-gateway:0.1.0
+    profiles: [replicas]
+    read_only: true
+    cpus: 0.5
+    mem_limit: 256m
+    depends_on:
+      replica-0: {condition: service_healthy}
+      replica-1: {condition: service_healthy}
+    environment:
+      GATEWAY_BACKENDS: replica-0:8080,replica-1:8080
+      GATEWAY_SLOTS_PER_BACKEND: "1"
+      GATEWAY_MAX_QUEUE: "64"
+      GATEWAY_QUEUE_TIMEOUT_SECS: "120"
+      GATEWAY_READ_TIMEOUT_SECS: "600"
+    ports: ["8082:8080"]
+
+volumes:
+  llm-models:
+    external: true

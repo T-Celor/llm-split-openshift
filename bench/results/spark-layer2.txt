@@ -1,0 +1,23 @@
+### rpc-split c=1 n=3
+[ok ]   128 tokens en   27.7 s 
+[ok ]   128 tokens en   25.6 s 
+[ok ]   128 tokens en   31.0 s 
+
+requêtes        : 3/3 réussies, concurrence 1
+durée totale    : 84.2 s
+tokens générés  : 384
+débit agrégé    : 4.56 tok/s
+par flux (e2e)  : médiane 4.63 tok/s (inclut le prefill)
+par flux (décodage serveur) : médiane 5.16 tok/s
+### rpc-split c=2 n=4
+[ok ]   128 tokens en   43.4 s 
+[ok ]   128 tokens en   43.4 s 
+[ok ]   128 tokens en   43.7 s 
+[ok ]   128 tokens en   43.7 s 
+
+requêtes        : 4/4 réussies, concurrence 2
+durée totale    : 87.1 s
+tokens générés  : 512
+débit agrégé    : 5.88 tok/s
+par flux (e2e)  : médiane 2.94 tok/s (inclut le prefill)
+par flux (décodage serveur) : médiane 3.05 tok/s

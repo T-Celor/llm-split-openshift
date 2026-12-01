@@ -1,0 +1,26 @@
+# Autoscaling sur CPU : simple mais imparfait (un seul flux actif peut déjà saturer
+# les 4 vCPU). Mieux : KEDA ou Prometheus Adapter sur la métrique
+# llamacpp:requests_processing / llamacpp:requests_deferred exposée par --metrics.
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: llm-spark
+  labels:
+    app: llm-spark
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: llm-spark
+  minReplicas: 1       # 1 pendant la mesure de D_pod ; remonter à 2+ en production
+  maxReplicas: 12      # ~60 tok/s agrégés si un pod fait >= 5 tok/s agrégés (à mesurer)
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: 70
+  behavior:
+    scaleDown:
+      stabilizationWindowSeconds: 300   # un pod met du temps à charger le modèle

@@ -1,0 +1,40 @@
+health=healthy after ~20s
+0.00.052.250 W common_fit_params: failed to fit params to free device memory: llama_params_fit is not implemented for SPLIT_MODE_TENSOR, abort
+### check
+
+### uneven-1-1 c=1 n=3
+[ok ]   128 tokens en   24.8 s 
+[ok ]   128 tokens en   28.8 s 
+[ok ]   128 tokens en   24.6 s 
+
+requêtes        : 3/3 réussies, concurrence 1
+durée totale    : 78.2 s
+tokens générés  : 384
+débit agrégé    : 4.91 tok/s
+par flux (e2e)  : médiane 5.16 tok/s (inclut le prefill)
+par flux (décodage serveur) : médiane 5.29 tok/s
+### uneven-1-1 c=2 n=4
+[ok ]   128 tokens en   38.8 s 
+[ok ]   128 tokens en   38.8 s 
+[ok ]   128 tokens en   42.1 s 
+[ok ]   128 tokens en   42.1 s 
+
+requêtes        : 4/4 réussies, concurrence 2
+durée totale    : 80.8 s
+tokens générés  : 512
+débit agrégé    : 6.33 tok/s
+par flux (e2e)  : médiane 3.17 tok/s (inclut le prefill)
+par flux (décodage serveur) : médiane 3.31 tok/s
+### server eval
+3.11.868.892 I slot print_timing: id  0 | task 628 | prompt eval time =    1617.59 ms /     5 tokens (  323.52 ms per token,     3.09 tokens per second)
+3.11.869.006 I slot print_timing: id  0 | task 628 |        eval time =   36949.77 ms /   128 tokens (  290.94 ms per token,     3.44 tokens per second)
+3.11.881.096 I slot print_timing: id  1 | task 629 | prompt eval time =    1520.34 ms /     5 tokens (  304.07 ms per token,     3.29 tokens per second)
+3.11.881.129 I slot print_timing: id  1 | task 629 |        eval time =   36949.11 ms /   128 tokens (  290.94 ms per token,     3.44 tokens per second)
+3.53.926.187 I slot print_timing: id  0 | task 759 | prompt eval time =    1702.19 ms /     5 tokens (  340.44 ms per token,     2.94 tokens per second)
+3.53.926.216 I slot print_timing: id  0 | task 759 |        eval time =   40011.83 ms /   128 tokens (  315.05 ms per token,     3.17 tokens per second)
+3.53.939.983 I slot print_timing: id  1 | task 760 | prompt eval time =    1605.78 ms /     5 tokens (  321.16 ms per token,     3.11 tokens per second)
+3.53.940.015 I slot print_timing: id  1 | task 760 |        eval time =   40020.83 ms /   128 tokens (  315.12 ms per token,     3.17 tokens per second)
+llm-rpc-coordinator-1 1.045GiB / 4GiB
+llm-rpc-rpc-worker-1-1 1.857GiB / 3GiB
+llm-rpc-rpc-worker-0-1 1.905GiB / 3GiB
+done

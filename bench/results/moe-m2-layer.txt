@@ -1,0 +1,63 @@
+ Network llm-rpc_default  Creating
+ Network llm-rpc_default  Created
+ Container llm-rpc-rpc-worker-1-1  Creating
+ Container llm-rpc-rpc-worker-0-1  Creating
+ Container llm-rpc-rpc-worker-1-1  Created
+ Container llm-rpc-rpc-worker-0-1  Created
+ Container llm-rpc-coordinator-1  Creating
+ Container llm-rpc-coordinator-1  Created
+ Container llm-rpc-rpc-worker-0-1  Starting
+ Container llm-rpc-rpc-worker-1-1  Starting
+ Container llm-rpc-rpc-worker-0-1  Started
+ Container llm-rpc-rpc-worker-1-1  Started
+ Container llm-rpc-coordinator-1  Starting
+ Container llm-rpc-coordinator-1  Started
+ready=1 after 5s
+### check
+La capitale de l'Italie est Rome.
+### m2-layer c=1 n=4
+[ok ]   128 tokens en    3.0 s 
+[ok ]   128 tokens en    3.1 s 
+[ok ]   128 tokens en    3.1 s 
+[ok ]   128 tokens en    3.1 s 
+
+requêtes        : 4/4 réussies, concurrence 1
+durée totale    : 12.4 s
+tokens générés  : 512
+débit agrégé    : 41.45 tok/s
+par flux (e2e)  : médiane 41.42 tok/s (inclut le prefill)
+par flux (décodage serveur) : médiane 41.82 tok/s
+### m2-layer c=2 n=6
+[ok ]   128 tokens en    5.6 s 
+[ok ]   128 tokens en    5.6 s 
+[ok ]   128 tokens en    5.3 s 
+[ok ]   128 tokens en    5.3 s 
+[ok ]   128 tokens en    5.3 s 
+[ok ]   128 tokens en    5.3 s 
+
+requêtes        : 6/6 réussies, concurrence 2
+durée totale    : 16.2 s
+tokens générés  : 768
+débit agrégé    : 47.50 tok/s
+par flux (e2e)  : médiane 23.99 tok/s (inclut le prefill)
+par flux (décodage serveur) : médiane 24.55 tok/s
+### m2-layer c=4 n=8
+[ok ]   128 tokens en    5.4 s 
+[ok ]   128 tokens en    5.4 s 
+[ok ]   128 tokens en   10.8 s 
+[ok ]   128 tokens en   10.8 s 
+[ok ]   128 tokens en   10.6 s 
+[ok ]   128 tokens en   10.6 s 
+[ok ]   128 tokens en   10.4 s 
+[ok ]   128 tokens en   10.4 s 
+
+requêtes        : 8/8 réussies, concurrence 4
+durée totale    : 21.2 s
+tokens générés  : 1024
+débit agrégé    : 48.33 tok/s
+par flux (e2e)  : médiane 12.21 tok/s (inclut le prefill)
+par flux (décodage serveur) : médiane 24.38 tok/s
+llm-rpc-coordinator-1 0.01% 245.5MiB / 4GiB
+llm-rpc-rpc-worker-0-1 0.00% 660.9MiB / 3GiB
+llm-rpc-rpc-worker-1-1 0.00% 618.6MiB / 3GiB
+done

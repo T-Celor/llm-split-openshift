@@ -1,0 +1,19 @@
+# Passerelle Rust devant les répliques llama-server.
+#   podman build -t REGISTRY/llm-gateway:0.1.0 -f Containerfile .
+# Builder bookworm + runtime distroless debian12 : même glibc.
+
+FROM docker.io/library/rust:1.91-slim-bookworm AS build
+WORKDIR /src
+# Couche de dépendances mise en cache tant que Cargo.toml/Cargo.lock ne changent pas.
+COPY Cargo.toml Cargo.lock ./
+RUN mkdir src && echo "fn main() {}" > src/main.rs && touch src/lib.rs \
+ && cargo build --release --locked \
+ && rm -rf src
+COPY src ./src
+RUN touch src/main.rs src/lib.rs && cargo build --release --locked
+
+FROM gcr.io/distroless/cc-debian12:nonroot
+COPY --from=build /src/target/release/llm-gateway /usr/local/bin/llm-gateway
+EXPOSE 8080
+# OpenShift remplace l'UID par un UID arbitraire : le binaire est lisible/exécutable par tous.
+ENTRYPOINT ["/usr/local/bin/llm-gateway"]

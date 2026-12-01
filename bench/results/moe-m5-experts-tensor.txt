@@ -1,0 +1,65 @@
+ Network llm-rpc_default  Creating
+ Network llm-rpc_default  Created
+ Container llm-rpc-rpc-worker-0-1  Creating
+ Container llm-rpc-rpc-worker-1-1  Creating
+ Container llm-rpc-rpc-worker-0-1  Created
+ Container llm-rpc-rpc-worker-1-1  Created
+ Container llm-rpc-coordinator-1  Creating
+ Container llm-rpc-coordinator-1  Created
+ Container llm-rpc-rpc-worker-0-1  Starting
+ Container llm-rpc-rpc-worker-1-1  Starting
+ Container llm-rpc-rpc-worker-0-1  Started
+ Container llm-rpc-rpc-worker-1-1  Started
+ Container llm-rpc-coordinator-1  Starting
+ Container llm-rpc-coordinator-1  Started
+ready=0 after 412s
+0.00.040.681 W common_fit_params: failed to fit params to free device memory: llama_params_fit is not implemented for SPLIT_MODE_TENSOR, abort
+/app/libggml-base.so.1(ggml_abort+0x15b)[0x7f3f0468b32b]
+0.00.034.142 W common_fit_params: failed to fit params to free device memory: llama_params_fit is not implemented for SPLIT_MODE_TENSOR, abort
+/app/libggml-base.so.1(ggml_abort+0x15b)[0x7ff459aa032b]
+0.00.046.035 W common_fit_params: failed to fit params to free device memory: llama_params_fit is not implemented for SPLIT_MODE_TENSOR, abort
+/app/libggml-base.so.1(ggml_abort+0x15b)[0x7f973277932b]
+0.00.036.811 W common_fit_params: failed to fit params to free device memory: llama_params_fit is not implemented for SPLIT_MODE_TENSOR, abort
+/app/libggml-base.so.1(ggml_abort+0x15b)[0x7f91c24b532b]
+0.00.036.550 W common_fit_params: failed to fit params to free device memory: llama_params_fit is not implemented for SPLIT_MODE_TENSOR, abort
+/app/libggml-base.so.1(ggml_abort+0x15b)[0x7f43d927e32b]
+0.00.039.769 W common_fit_params: failed to fit params to free device memory: llama_params_fit is not implemented for SPLIT_MODE_TENSOR, abort
+/app/libggml-base.so.1(ggml_abort+0x15b)[0x7fc05a5f432b]
+0.00.049.481 W common_fit_params: failed to fit params to free device memory: llama_params_fit is not implemented for SPLIT_MODE_TENSOR, abort
+/app/libggml-base.so.1(ggml_abort+0x15b)[0x7eff18f9b32b]
+0.00.043.134 W common_fit_params: failed to fit params to free device memory: llama_params_fit is not implemented for SPLIT_MODE_TENSOR, abort
+/app/libggml-base.so.1(ggml_abort+0x15b)[0x7fc016e0c32b]
+0.00.038.763 W common_fit_params: failed to fit params to free device memory: llama_params_fit is not implemented for SPLIT_MODE_TENSOR, abort
+/app/libggml-base.so.1(ggml_abort+0x15b)[0x7f17ed52a32b]
+0.00.034.708 W common_fit_params: failed to fit params to free device memory: llama_params_fit is not implemented for SPLIT_MODE_TENSOR, abort
+/app/libggml-base.so.1(ggml_abort+0x15b)[0x7f355b4bd32b]
+/app/libllama-server-impl.so(+0x111ceb)[0x7fe9db4f5ceb]
+/app/libllama-server-impl.so(_Z12llama_serveriPPc+0x140)[0x7fe9db4f72b0]
+/lib/x86_64-linux-gnu/libc.so.6(+0x2a1ca)[0x7fe9daf4d1ca]
+/lib/x86_64-linux-gnu/libc.so.6(__libc_start_main+0x8b)[0x7fe9daf4d28b]
+/app/llama-server(+0x2305)[0x55bd7fdd7305]
+warn: LLAMA_ARG_HOST environment variable is set, but will be overwritten by command line argument --host
+0.00.038.409 I srv  llama_server: initializing ...
+0.00.038.461 I cmn  common_param: common_params_print_info: verbosity = 3 (adjust with the `-lv N` CLI arg)
+0.00.040.762 W srv  server_setup: security: no API key is set and CORS allows all origins (see https://github.com/ggml-org/llama.cpp/pull/25655)
+0.00.044.958 I srv    load_model: loading model '/models/granite-moe-1b-a400m-q4_k_m.gguf'
+0.00.046.535 W common_fit_params: failed to fit params to free device memory: llama_params_fit is not implemented for SPLIT_MODE_TENSOR, abort
+0.01.835.034 I cmn          init: llama threadpool init, n_threads = 2
+/src/ggml/src/ggml-backend-meta.cpp:831: GGML_ASSERT(split_states_equal(src_ss[0], src_ss[2])) failed
+/app/libggml-base.so.1(+0x16ccb)[0x7f6ca6f25ccb]
+/app/libggml-base.so.1(+0x1714c)[0x7f6ca6f2614c]
+/app/libggml-base.so.1(ggml_abort+0x15b)[0x7f6ca6f2632b]
+/app/libggml-base.so.1(+0x4582c)[0x7f6ca6f5482c]
+/app/libggml-base.so.1(+0x4066a)[0x7f6ca6f4f66a]
+/app/libggml-base.so.1(+0x4a608)[0x7f6ca6f59608]
+/app/libggml-base.so.1(ggml_gallocr_alloc_graph+0x47b)[0x7f6ca6f3e4cb]
+/app/libggml-base.so.1(ggml_backend_sched_alloc_graph+0x10a)[0x7f6ca6f45f0a]
+/app/libllama.so.1(_ZN13llama_context14process_ubatchERK12llama_ubatch14llm_graph_typeP22llama_memory_context_iR11ggml_status+0xe9)[0x7f6ca729b8a9]
+/app/libllama.so.1(_ZN13llama_context6decodeERK15llama_batch_ext+0x856)[0x7f6ca72a5fd6]
+/app/libllama-common.so.1(_Z23common_init_from_paramsR13common_paramsb+0x531)[0x7f6ca7a54a51]
+/app/libllama-server-impl.so(_ZN19server_context_impl10load_modelER13common_params+0x630)[0x7f6ca83e9520]
+/app/libllama-server-impl.so(+0x111ceb)[0x7f6ca82feceb]
+/app/libllama-server-impl.so(_Z12llama_serveriPPc+0x140)[0x7f6ca83002b0]
+/lib/x86_64-linux-gnu/libc.so.6(+0x2a1ca)[0x7f6ca7d561ca]
+/lib/x86_64-linux-gnu/libc.so.6(__libc_start_main+0x8b)[0x7f6ca7d5628b]
+/app/llama-server(+0x2305)[0x55a488968305]

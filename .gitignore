@@ -1,0 +1,5 @@
+gateway/target/
+__pycache__/
+*.gguf
+*.part
+bench/results/*.tmp

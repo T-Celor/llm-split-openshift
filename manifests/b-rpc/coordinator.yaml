@@ -1,0 +1,128 @@
+# Coordinateur : seul pod qui lit le GGUF et expose l'API OpenAI.
+# Il pousse les poids vers les workers au démarrage.
+# --split-mode tensor (EXPÉRIMENTAL à b12858) : chaque couche est coupée entre les workers,
+#   qui calculent en même temps. Mesuré en local (Spark 4B) : ≈ pod unique, +37 % sur un
+#   flux par rapport au mode layer. Non vérifié entre nœuds : la synchronisation à chaque
+#   couche ajoute la latence réseau pod-à-pod ; comparer avec un pod unique avant adoption.
+# Repli : --split-mode layer (workers à tour de rôle, ~30 % plus lent que tensor).
+# --tensor-split : part de chaque worker, proportionnelle à ses CPU (3,1 pour 3+1 vCPU ;
+#   1,1 sur des workers inégaux a coûté ~30 %).
+# Si un worker redémarre, il perd ses poids. Observé en local (modes layer et tensor) : le coordinateur plante
+# à la requête suivante (« Remote RPC server crashed »), Kubernetes le relance et il
+# renvoie les poids. Pour éviter la requête en échec, le relancer soi-même :
+#   oc rollout restart deploy/llm-rpc-coordinator
+# Si un worker n'est pas joignable au démarrage, llama-server échoue et Kubernetes
+# le relance (CrashLoopBackOff temporaire, voulu).
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: llm-rpc-coordinator
+  labels:
+    app: llm-rpc-coordinator
+    app.kubernetes.io/part-of: llm
+spec:
+  replicas: 1                 # un coordinateur par groupe de workers (RPC = 1 client)
+  strategy:
+    type: Recreate            # jamais deux coordinateurs sur les mêmes workers
+  selector:
+    matchLabels:
+      app: llm-rpc-coordinator
+  template:
+    metadata:
+      labels:
+        app: llm-rpc-coordinator
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: llama-server
+          image: REGISTRY/llama-cpp-rpc:b12858
+          args:
+            - -m
+            - /models/spark-x2.6-4b-q4_k_m.gguf
+            - --rpc
+            - rpc-worker-0.rpc-worker:50052,rpc-worker-1.rpc-worker:50052
+            - -ngl
+            - "99"
+            - --split-mode
+            - tensor          # repli : layer
+            - --tensor-split
+            - "1,1"
+            - --load-mode    # ex « -dio » : contournement du blocage de transfert (issue #19745)
+            - dio
+            - --host
+            - 0.0.0.0
+            - --port
+            - "8080"
+            - --threads
+            - "4"
+            - --parallel
+            - "2"
+            - -c
+            - "8192"
+            - --jinja
+            - --metrics
+          ports:
+            - name: http
+              containerPort: 8080
+          env:
+            - name: HOME
+              value: /tmp
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          resources:
+            requests:
+              cpu: "4"
+              memory: 4Gi
+            limits:
+              cpu: "4"
+              memory: 4Gi
+          startupProbe:
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: 10
+            failureThreshold: 60
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: 30
+            timeoutSeconds: 10
+            failureThreshold: 5
+          volumeMounts:
+            - name: models
+              mountPath: /models
+              readOnly: true
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: models
+          persistentVolumeClaim:
+            claimName: llm-models
+            readOnly: true
+        - name: tmp
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: llm-rpc-coordinator
+spec:
+  selector:
+    app: llm-rpc-coordinator
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http

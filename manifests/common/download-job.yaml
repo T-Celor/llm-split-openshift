@@ -1,0 +1,93 @@
+# Remplit le PVC llm-models. Idempotent : un fichier déjà présent et non vide est ignoré.
+#   oc apply -f manifests/common/
+#   oc logs -f job/llm-model-download
+# Les GGUF Spark sont vérifiés par SHA-256 ; un échec de somme fait échouer le Job.
+# Secret optionnel "hf-token" (clé "token") pour les dépôts Hugging Face protégés.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: llm-model-download
+  labels:
+    app.kubernetes.io/part-of: llm
+spec:
+  backoffLimit: 3
+  ttlSecondsAfterFinished: 86400
+  template:
+    metadata:
+      labels:
+        app: llm-model-download
+    spec:
+      restartPolicy: OnFailure
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: download
+          image: REGISTRY/llama-cpp-rpc:b12858
+          command: ["/bin/sh", "-c"]
+          args:
+            - |
+              set -eu
+              cd /models
+              fetch() {
+                name="$1"; url="$2"; sha="${3:-}"
+                if [ -s "$name" ]; then echo "skip $name (déjà présent)"; return 0; fi
+                case "$url" in CHANGE_ME*) echo "skip $name : URL non renseignée"; return 0;; esac
+                echo "download $name"
+                if [ -n "${HF_TOKEN:-}" ]; then
+                  curl -fL --retry 5 --retry-delay 10 -C - -H "Authorization: Bearer ${HF_TOKEN}" -o "$name.part" "$url"
+                else
+                  curl -fL --retry 5 --retry-delay 10 -C - -o "$name.part" "$url"
+                fi
+                # SHA-256 attendu (oid LFS publié par Hugging Face), si connu.
+                # Fichier corrompu supprimé : sinon « curl -C - » le reprendrait au prochain essai.
+                if [ -n "$sha" ] && ! echo "$sha  $name.part" | sha256sum -c -; then
+                  rm -f "$name.part"; exit 1
+                fi
+                mv "$name.part" "$name"
+              }
+              fetch spark-x2.6-4b-q4_k_m.gguf "$SPARK_GGUF_URL" \
+                91cb2811aebb47ac916aa619d27d4cdd7f4143106b7917accb8ead4cd7f5cbd9
+              fetch spark-x2.6-4b-dspark.gguf "$SPARK_DSPARK_URL" \
+                5f460ae36413609e3d1dd02ab6b5ac73ce0b7401569d934dce6e01116084f4b7
+              # Petit MoE de test (README §11), 0,8 Go.
+              fetch granite-moe-1b-a400m-q4_k_m.gguf \
+                "https://huggingface.co/bartowski/granite-3.1-1b-a400m-instruct-GGUF/resolve/main/granite-3.1-1b-a400m-instruct-Q4_K_M.gguf" \
+                3a2ec1c2a78cb29d901e29bbf5162dcd03381e13803d2cbdcff838d4d08142eb
+              fetch Inkling-2-Mini-Ora-2.6bpw.gguf     "$INKLING_BASE/Inkling-2-Mini-Ora-2.6bpw.gguf"
+              fetch mmproj-Inkling-2-Mini-BF16.gguf     "$INKLING_BASE/mmproj-Inkling-2-Mini-BF16.gguf"
+              fetch dspark-Inkling-2-Mini-Q8_0.gguf     "$INKLING_BASE/dspark-Inkling-2-Mini-Q8_0.gguf"
+              ls -lh /models
+          env:
+            # Dépôts officiels XHToken (sommes SHA-256 vérifiées le 2026-12-01).
+            - name: SPARK_GGUF_URL
+              value: "https://huggingface.co/XHToken/Spark-X2.6-4B-GGUF/resolve/main/Spark-X2.6-4B-Q4_K_M.gguf"
+            - name: SPARK_DSPARK_URL   # drafter DSpark BF16 (1,25 Go), optionnel
+              value: "https://huggingface.co/XHToken/Spark-X2.6-4B-DSpark-GGUF/resolve/main/Spark-X2.6-4B-DSpark.gguf"
+            - name: INKLING_BASE
+              value: "https://huggingface.co/oracomputing/Inkling-2-Mini-Ora-GGUF/resolve/main"
+            - name: HF_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: hf-token
+                  key: token
+                  optional: true
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+          resources:
+            requests:
+              cpu: 250m
+              memory: 256Mi
+            limits:
+              cpu: "1"
+              memory: 512Mi
+          volumeMounts:
+            - name: models
+              mountPath: /models
+      volumes:
+        - name: models
+          persistentVolumeClaim:
+            claimName: llm-models

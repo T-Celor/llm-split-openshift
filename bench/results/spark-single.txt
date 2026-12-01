@@ -1,0 +1,23 @@
+### single-4cpu c=1 n=3
+[ok ]   128 tokens en   26.6 s 
+[ok ]   128 tokens en   17.5 s 
+[ok ]   128 tokens en   17.2 s 
+
+requêtes        : 3/3 réussies, concurrence 1
+durée totale    : 61.3 s
+tokens générés  : 384
+débit agrégé    : 6.26 tok/s
+par flux (e2e)  : médiane 7.32 tok/s (inclut le prefill)
+par flux (décodage serveur) : médiane 7.48 tok/s
+### single-4cpu c=2 n=4
+[ok ]   128 tokens en   25.8 s 
+[ok ]   128 tokens en   25.9 s 
+[ok ]   128 tokens en   26.5 s 
+[ok ]   128 tokens en   26.5 s 
+
+requêtes        : 4/4 réussies, concurrence 2
+durée totale    : 52.4 s
+tokens générés  : 512
+débit agrégé    : 9.77 tok/s
+par flux (e2e)  : médiane 4.89 tok/s (inclut le prefill)
+par flux (décodage serveur) : médiane 5.01 tok/s

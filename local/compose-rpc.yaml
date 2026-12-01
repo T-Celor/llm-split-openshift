@@ -1,0 +1,100 @@
+# Test local de l'approche B : UN modèle découpé par couches entre plusieurs conteneurs
+# (équivalent des pods de manifests/b-rpc/), reliés par le protocole RPC de llama.cpp.
+#
+#   docker compose -f local/compose-rpc.yaml up -d
+#   docker compose -f local/compose-rpc.yaml logs -f coordinator
+#
+# Variables (valeurs par défaut = manifests/b-rpc, CPU réduits) :
+#   SPLIT_MODE=tensor|layer   (défaut tensor) layer : couches réparties, workers à tour de rôle (pipeline)
+#                             tensor : chaque couche coupée entre workers, calcul en parallèle
+#   TENSOR_SPLIT=1,1          part de chaque worker (ex. 2,1 si le 1er a 2x plus de CPU)
+#   RPC_SERVERS=...           liste des workers ; 3e worker : --profile w3 et
+#                             RPC_SERVERS=rpc-worker-0:50052,rpc-worker-1:50052,rpc-worker-2:50052
+#   WORKER_CPUS=2  WORKER0_CPUS=...  COORD_CPUS=2
+#   MODEL=/models/xxx.gguf    autre modèle du volume (ex. le MoE granite, cf. local/moe/)
+#
+# - rpc-worker-0 / rpc-worker-1 : ggml-rpc-server, ne lisent aucun fichier ; ils reçoivent
+#   leurs couches du coordinateur au démarrage et les gardent en RAM.
+# - coordinator : llama-server, lit le GGUF, répartit les couches (--tensor-split),
+#   expose l'API OpenAI sur le port 8082 et fait passer chaque token par les workers.
+#
+# Ressources réduites pour tenir sur un portable (6 CPU / ~10 Go pour Docker) :
+# 2 CPU par conteneur au lieu de 4 dans les manifests.
+# Les GGUF doivent être dans le volume externe « llm-models » (voir local/compose.yaml).
+name: llm-rpc
+
+x-hardening: &hardening
+  image: local/llama-cpp-rpc:b12858
+  user: "1001:0"
+  read_only: true
+  tmpfs: [/tmp]
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  environment:
+    HOME: /tmp
+
+x-worker: &worker
+  <<: *hardening
+  entrypoint: ["/app/ggml-rpc-server"]
+  command: ["-H", "0.0.0.0", "-p", "50052", "-t", "${WORKER_CPUS:-2}"]
+  cpus: ${WORKER_CPUS:-2}
+  mem_limit: 3g
+  # Pas de healthcheck : le serveur RPC ne sert qu'un client à la fois (cf. manifests/b-rpc).
+  # Pas de port publié : seul le coordinateur doit pouvoir le joindre (aucune authentification).
+
+services:
+  rpc-worker-0:
+    <<: *worker
+    # Worker éventuellement plus gros (découpage inégal, cf. TENSOR_SPLIT).
+    command: ["-H", "0.0.0.0", "-p", "50052", "-t", "${WORKER0_CPUS:-2}"]
+    cpus: ${WORKER0_CPUS:-2}
+  rpc-worker-1:
+    <<: *worker
+  rpc-worker-2:
+    <<: *worker
+    profiles: [w3]
+
+  coordinator:
+    <<: *hardening
+    depends_on: [rpc-worker-0, rpc-worker-1]
+    # Si un worker n'écoute pas encore, llama-server échoue : on le relance (comme Kubernetes).
+    restart: on-failure
+    cpus: ${COORD_CPUS:-2}
+    mem_limit: 4g
+    volumes:
+      - llm-models:/models:ro
+    ports: ["8082:8080"]
+    command:
+      - -m
+      - ${MODEL:-/models/spark-x2.6-4b-q4_k_m.gguf}
+      - --rpc
+      - ${RPC_SERVERS:-rpc-worker-0:50052,rpc-worker-1:50052}
+      - -ngl
+      - "99"
+      - --split-mode
+      - ${SPLIT_MODE:-tensor}
+      - --tensor-split
+      - ${TENSOR_SPLIT:-1,1}
+      - --load-mode
+      - dio
+      - --host
+      - 0.0.0.0
+      - --port
+      - "8080"
+      - --threads
+      - "${COORD_CPUS:-2}"
+      - --parallel
+      - "2"
+      - -c
+      - "8192"
+      - --jinja
+      - --metrics
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8080/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 120
+
+volumes:
+  llm-models:
+    external: true

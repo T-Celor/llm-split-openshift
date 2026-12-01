@@ -1,0 +1,103 @@
+# Test local (Docker Desktop) de l'approche A + passerelle Rust.
+# Reproduit un pod llm-spark (4 CPU, mêmes options llama-server) et la passerelle.
+#
+#   docker compose -f local/compose.yaml --profile plain  up -d    # Spark seul
+#   docker compose -f local/compose.yaml --profile dspark up -d    # Spark + drafter DSpark
+#
+# Un seul profil à la fois : les deux répondent au nom « llama » sur le réseau.
+# Les GGUF doivent être dans le volume « llm-models » (voir local/README.md).
+#
+# Ports : 8080 = passerelle, 8081 = llama-server en direct (sans passerelle).
+name: llm-local
+
+x-llama: &llama
+  image: local/llama-cpp-rpc:b12858
+  user: "1001:0"
+  read_only: true
+  tmpfs: [/tmp]
+  environment:
+    HOME: /tmp
+  cpus: 4                    # = limite CPU du pod
+  ports: ["8081:8080"]
+  volumes:
+    - llm-models:/models:ro
+  healthcheck:
+    test: ["CMD", "curl", "-fsS", "http://localhost:8080/health"]
+    interval: 5s
+    timeout: 3s
+    retries: 120             # jusqu'à 10 min de chargement
+  networks:
+    default:
+      aliases: [llama]
+
+services:
+  llama-plain:
+    <<: *llama
+    profiles: [plain]
+    mem_limit: 6g            # = limite mémoire du pod
+    command:
+      - -m
+      - /models/spark-x2.6-4b-q4_k_m.gguf
+      - --host
+      - 0.0.0.0
+      - --port
+      - "8080"
+      - --threads
+      - "4"
+      - --parallel
+      - "4"
+      - -c
+      - "16384"
+      - --jinja
+      - --temp
+      - "1.0"
+      - --top-p
+      - "0.95"
+      - --metrics
+
+  llama-dspark:
+    <<: *llama
+    profiles: [dspark]
+    mem_limit: 8g            # + drafter BF16 1,25 Go et son cache KV
+    command:
+      - -m
+      - /models/spark-x2.6-4b-q4_k_m.gguf
+      - -md
+      - /models/spark-x2.6-4b-dspark.gguf
+      - --spec-type
+      - draft-dspark
+      - --spec-draft-n-max
+      - "${DSPARK_N_MAX:-4}"
+      - --host
+      - 0.0.0.0
+      - --port
+      - "8080"
+      - --threads
+      - "4"
+      - --parallel
+      - "4"
+      - -c
+      - "16384"
+      - --jinja
+      - --temp
+      - "1.0"
+      - --top-p
+      - "0.95"
+      - --metrics
+
+  gateway:
+    image: local/llm-gateway:0.1.0
+    read_only: true
+    cpus: 1
+    mem_limit: 256m
+    environment:
+      GATEWAY_BACKENDS: llama:8080
+      GATEWAY_SLOTS_PER_BACKEND: "4"
+      GATEWAY_MAX_QUEUE: "64"
+      GATEWAY_QUEUE_TIMEOUT_SECS: "60"
+      GATEWAY_READ_TIMEOUT_SECS: "600"
+    ports: ["8080:8080"]
+
+volumes:
+  llm-models:
+    external: true           # rempli une fois, partagé entre les profils

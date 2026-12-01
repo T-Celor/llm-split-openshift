@@ -1,0 +1,64 @@
+ Network llm-rpc_default  Creating
+ Network llm-rpc_default  Created
+ Container llm-rpc-rpc-worker-0-1  Creating
+ Container llm-rpc-rpc-worker-1-1  Creating
+ Container llm-rpc-rpc-worker-1-1  Created
+ Container llm-rpc-rpc-worker-0-1  Created
+ Container llm-rpc-coordinator-1  Creating
+ Container llm-rpc-coordinator-1  Created
+ Container llm-rpc-rpc-worker-1-1  Starting
+ Container llm-rpc-rpc-worker-0-1  Starting
+ Container llm-rpc-rpc-worker-0-1  Started
+ Container llm-rpc-rpc-worker-1-1  Started
+ Container llm-rpc-coordinator-1  Starting
+ Container llm-rpc-coordinator-1  Started
+ready=1 after 5s
+0.00.043.132 W common_fit_params: failed to fit params to free device memory: llama_params_fit is not implemented for SPLIT_MODE_TENSOR, abort
+### check
+La capitale de l'Italie est Rome.
+### m3-tensor c=1 n=4
+[ok ]   128 tokens en    3.6 s 
+[ok ]   128 tokens en    4.0 s 
+[ok ]   128 tokens en    4.1 s 
+[ok ]   128 tokens en    4.1 s 
+
+requêtes        : 4/4 réussies, concurrence 1
+durée totale    : 15.8 s
+tokens générés  : 512
+débit agrégé    : 32.45 tok/s
+par flux (e2e)  : médiane 31.91 tok/s (inclut le prefill)
+par flux (décodage serveur) : médiane 32.62 tok/s
+### m3-tensor c=2 n=6
+[ok ]   128 tokens en    6.2 s 
+[ok ]   128 tokens en    6.2 s 
+[ok ]   128 tokens en    5.8 s 
+[ok ]   128 tokens en    5.8 s 
+[ok ]   128 tokens en    5.7 s 
+[ok ]   128 tokens en    5.7 s 
+
+requêtes        : 6/6 réussies, concurrence 2
+durée totale    : 17.7 s
+tokens générés  : 768
+débit agrégé    : 43.35 tok/s
+par flux (e2e)  : médiane 22.07 tok/s (inclut le prefill)
+par flux (décodage serveur) : médiane 22.54 tok/s
+### m3-tensor c=4 n=8
+[ok ]   128 tokens en    5.6 s 
+[ok ]   128 tokens en    5.6 s 
+[ok ]   128 tokens en   11.1 s 
+[ok ]   128 tokens en   11.1 s 
+[ok ]   128 tokens en   11.1 s 
+[ok ]   128 tokens en   11.1 s 
+[ok ]   128 tokens en   11.3 s 
+[ok ]   128 tokens en   11.3 s 
+
+requêtes        : 8/8 réussies, concurrence 4
+durée totale    : 22.4 s
+tokens générés  : 1024
+débit agrégé    : 45.73 tok/s
+par flux (e2e)  : médiane 11.56 tok/s (inclut le prefill)
+par flux (décodage serveur) : médiane 23.54 tok/s
+llm-rpc-coordinator-1 0.01% 271.3MiB / 4GiB
+llm-rpc-rpc-worker-0-1 0.00% 760.3MiB / 3GiB
+llm-rpc-rpc-worker-1-1 0.00% 760MiB / 3GiB
+done

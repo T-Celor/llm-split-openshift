@@ -1,0 +1,85 @@
+# Approche B : un modèle découpé entre plusieurs pods (llama.cpp RPC), en mode tensoriel
+# par défaut (voir coordinator.yaml). Mémoire mesurée : ~1,9 Go par worker avec 2 workers.
+# Pas d'ajustement automatique de la mémoire en mode tensoriel : limites fixées à la main.
+# Les workers ne lisent pas le GGUF : le coordinateur leur envoie leurs tenseurs au démarrage.
+# Noms DNS stables via le Service headless : rpc-worker-0.rpc-worker:50052, rpc-worker-1...
+apiVersion: v1
+kind: Service
+metadata:
+  name: rpc-worker
+  labels:
+    app: rpc-worker
+spec:
+  clusterIP: None
+  publishNotReadyAddresses: true
+  selector:
+    app: rpc-worker
+  ports:
+    - name: rpc
+      port: 50052
+      targetPort: rpc
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: rpc-worker
+  labels:
+    app: rpc-worker
+    app.kubernetes.io/part-of: llm
+spec:
+  serviceName: rpc-worker
+  replicas: 2                 # doit correspondre à la liste --rpc du coordinateur
+  podManagementPolicy: Parallel
+  selector:
+    matchLabels:
+      app: rpc-worker
+  template:
+    metadata:
+      labels:
+        app: rpc-worker
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          # Obligatoire : le gain du découpage vient de la bande passante mémoire de
+          # CHAQUE nœud. Deux workers sur le même nœud = aucun gain (cf. test local).
+          whenUnsatisfiable: DoNotSchedule
+          labelSelector:
+            matchLabels:
+              app: rpc-worker
+      containers:
+        - name: rpc-server
+          image: REGISTRY/llama-cpp-rpc:b12858
+          command: ["/app/ggml-rpc-server"]   # nom du binaire à b12858
+          args: ["-H", "0.0.0.0", "-p", "50052", "-t", "4"]
+          ports:
+            - name: rpc
+              containerPort: 50052
+          env:
+            - name: HOME
+              value: /tmp
+          # Pas de sonde : rpc-server ne sert qu'un client à la fois. Une sonde TCP
+          # ouvrirait une connexion concurrente à celle du coordinateur.
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          resources:
+            # ~moitié des poids Spark Q4_K_M + KV cache de ses couches + marge.
+            requests:
+              cpu: "4"
+              memory: 3Gi
+            limits:
+              cpu: "4"
+              memory: 3Gi
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir: {}

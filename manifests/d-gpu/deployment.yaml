@@ -1,0 +1,78 @@
+# Approche D : seule option réaliste pour 60 tok/s sur UN flux.
+# Nécessite le NVIDIA GPU Operator. Tag d'image à vérifier sur
+# https://github.com/ggml-org/llama.cpp/pkgs/container/llama.cpp (format server-cuda-bNNNN).
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: llm-spark-gpu
+  labels:
+    app: llm-spark-gpu
+    app.kubernetes.io/part-of: llm
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: llm-spark-gpu
+  template:
+    metadata:
+      labels:
+        app: llm-spark-gpu
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: llama-server
+          image: ghcr.io/ggml-org/llama.cpp:server-cuda-b12858
+          args:
+            - -m
+            - /models/spark-x2.6-4b-q4_k_m.gguf
+            - -ngl
+            - "99"
+            - --host
+            - 0.0.0.0
+            - --port
+            - "8080"
+            - --parallel
+            - "8"
+            - -c
+            - "32768"
+            - --jinja
+            - --metrics
+          ports:
+            - name: http
+              containerPort: 8080
+          env:
+            - name: HOME
+              value: /tmp
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+          resources:
+            requests:
+              cpu: "2"
+              memory: 6Gi
+            limits:
+              cpu: "4"
+              memory: 6Gi
+              nvidia.com/gpu: 1
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: 10
+          volumeMounts:
+            - name: models
+              mountPath: /models
+              readOnly: true
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: models
+          persistentVolumeClaim:
+            claimName: llm-models
+            readOnly: true
+        - name: tmp
+          emptyDir: {}

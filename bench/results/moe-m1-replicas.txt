@@ -1,0 +1,67 @@
+ Network llm-moe_default  Creating
+ Network llm-moe_default  Created
+ Container llm-moe-replica-0-1  Creating
+ Container llm-moe-replica-1-1  Creating
+ Container llm-moe-replica-0-1  Created
+ Container llm-moe-replica-1-1  Created
+ Container llm-moe-gateway-1  Creating
+ Container llm-moe-gateway-1  Created
+ Container llm-moe-replica-0-1  Starting
+ Container llm-moe-replica-1-1  Starting
+ Container llm-moe-replica-0-1  Started
+ Container llm-moe-replica-1-1  Started
+ Container llm-moe-replica-0-1  Waiting
+ Container llm-moe-replica-1-1  Waiting
+ Container llm-moe-replica-1-1  Healthy
+ Container llm-moe-replica-0-1  Healthy
+ Container llm-moe-gateway-1  Starting
+ Container llm-moe-gateway-1  Started
+ready=1 after 8s
+### check
+La capitale de l'Italie est Rome.
+### m1-replicas c=1 n=4
+[ok ]   128 tokens en    3.0 s 
+[ok ]   128 tokens en    3.2 s 
+[ok ]   128 tokens en    2.7 s 
+[ok ]   128 tokens en    3.0 s 
+
+requêtes        : 4/4 réussies, concurrence 1
+durée totale    : 11.8 s
+tokens générés  : 512
+débit agrégé    : 43.27 tok/s
+par flux (e2e)  : médiane 42.70 tok/s (inclut le prefill)
+par flux (décodage serveur) : médiane 45.15 tok/s
+### m1-replicas c=2 n=6
+[ok ]   128 tokens en    3.0 s 
+[ok ]   128 tokens en    3.1 s 
+[ok ]   128 tokens en    3.0 s 
+[ok ]   128 tokens en    3.1 s 
+[ok ]   128 tokens en    3.0 s 
+[ok ]   128 tokens en    3.1 s 
+
+requêtes        : 6/6 réussies, concurrence 2
+durée totale    : 9.3 s
+tokens générés  : 768
+débit agrégé    : 82.88 tok/s
+par flux (e2e)  : médiane 41.99 tok/s (inclut le prefill)
+par flux (décodage serveur) : médiane 42.56 tok/s
+### m1-replicas c=4 n=8
+[ok ]   128 tokens en    3.2 s 
+[ok ]   128 tokens en    3.2 s 
+[ok ]   128 tokens en    6.2 s 
+[ok ]   128 tokens en    6.3 s 
+[ok ]   128 tokens en    6.0 s 
+[ok ]   128 tokens en    3.1 s 
+[ok ]   128 tokens en    8.9 s 
+[ok ]   128 tokens en    6.0 s 
+
+requêtes        : 8/8 réussies, concurrence 4
+durée totale    : 12.3 s
+tokens générés  : 1024
+débit agrégé    : 83.46 tok/s
+par flux (e2e)  : médiane 21.35 tok/s (inclut le prefill)
+par flux (décodage serveur) : médiane 42.54 tok/s
+llm-moe-gateway-1 0.00% 1.012MiB / 256MiB
+llm-moe-replica-1-1 0.71% 900.1MiB / 3GiB
+llm-moe-replica-0-1 0.70% 905.4MiB / 3GiB
+done

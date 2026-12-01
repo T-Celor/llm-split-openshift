@@ -1,0 +1,13 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: llm-spark
+  labels:
+    app: llm-spark
+spec:
+  selector:
+    app: llm-spark
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http

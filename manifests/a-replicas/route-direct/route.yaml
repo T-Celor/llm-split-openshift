@@ -1,0 +1,25 @@
+# Route directe vers les pods llm-spark, SANS la passerelle Rust.
+#   oc apply -f manifests/a-replicas/route-direct/
+# NE PAS appliquer avec manifests/f-gateway/ : le trafic passant par cette Route
+# échappe au plafond de slots et fausse gateway_queue_depth.
+# (Sous-dossier : « oc apply -f manifests/a-replicas/ » ne l'applique pas, faute de -R.)
+apiVersion: route.openshift.io/v1
+kind: Route
+metadata:
+  name: llm-spark
+  labels:
+    app: llm-spark
+  annotations:
+    # La génération peut dépasser le timeout par défaut du routeur (30 s).
+    haproxy.router.openshift.io/timeout: 600s
+    # Répartition par connexions actives plutôt que par source.
+    haproxy.router.openshift.io/balance: leastconn
+spec:
+  to:
+    kind: Service
+    name: llm-spark
+  port:
+    targetPort: http
+  tls:
+    termination: edge
+    insecureEdgeTerminationPolicy: Redirect

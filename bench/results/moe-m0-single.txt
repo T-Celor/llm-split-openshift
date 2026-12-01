@@ -1,0 +1,53 @@
+ Network llm-moe_default  Creating
+ Network llm-moe_default  Created
+ Container llm-moe-single-1  Creating
+ Container llm-moe-single-1  Created
+ Container llm-moe-single-1  Starting
+ Container llm-moe-single-1  Started
+ready=1 after 5s
+### check
+La capitale de l'Italie est Rome.
+### m0-single c=1 n=4
+[ok ]   128 tokens en    1.8 s 
+[ok ]   128 tokens en    1.8 s 
+[ok ]   128 tokens en    1.9 s 
+[ok ]   128 tokens en    1.9 s 
+
+requêtes        : 4/4 réussies, concurrence 1
+durée totale    : 7.4 s
+tokens générés  : 512
+débit agrégé    : 69.61 tok/s
+par flux (e2e)  : médiane 69.64 tok/s (inclut le prefill)
+par flux (décodage serveur) : médiane 70.10 tok/s
+### m0-single c=2 n=6
+[ok ]   128 tokens en    3.5 s 
+[ok ]   128 tokens en    3.6 s 
+[ok ]   128 tokens en    3.4 s 
+[ok ]   128 tokens en    3.3 s 
+[ok ]   128 tokens en    3.3 s 
+[ok ]   128 tokens en    3.3 s 
+
+requêtes        : 6/6 réussies, concurrence 2
+durée totale    : 10.2 s
+tokens générés  : 768
+débit agrégé    : 75.30 tok/s
+par flux (e2e)  : médiane 38.31 tok/s (inclut le prefill)
+par flux (décodage serveur) : médiane 38.83 tok/s
+### m0-single c=4 n=8
+[ok ]   128 tokens en    3.6 s 
+[ok ]   128 tokens en    3.6 s 
+[ok ]   128 tokens en    6.9 s 
+[ok ]   128 tokens en    6.9 s 
+[ok ]   128 tokens en    7.2 s 
+[ok ]   128 tokens en    7.2 s 
+[ok ]   128 tokens en    7.2 s 
+[ok ]   128 tokens en    7.2 s 
+
+requêtes        : 8/8 réussies, concurrence 4
+durée totale    : 14.2 s
+tokens générés  : 1024
+débit agrégé    : 72.35 tok/s
+par flux (e2e)  : médiane 18.11 tok/s (inclut le prefill)
+par flux (décodage serveur) : médiane 37.38 tok/s
+llm-moe-single-1 0.01% 1.298GiB / 3GiB
+done

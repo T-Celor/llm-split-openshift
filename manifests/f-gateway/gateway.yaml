@@ -1,0 +1,143 @@
+# Approche A + passerelle Rust (gateway/). À appliquer après manifests/a-replicas/.
+# Ne pas appliquer manifests/a-replicas/route-direct/ en même temps (contournement des slots) ;
+# si elle existe déjà : oc delete route llm-spark
+#
+# Elle n'accélère pas un flux : elle garde chaque slot llama-server occupé sans en
+# surcharger aucun, met le surplus en file (bornée) et expose gateway_queue_depth
+# pour l'autoscaling.
+---
+# Service headless : une entrée DNS par pod llm-spark prêt. Le Service llm-spark
+# classique (une seule IP virtuelle) ne permet pas de choisir le pod.
+apiVersion: v1
+kind: Service
+metadata:
+  name: llm-spark-pods
+  labels:
+    app: llm-spark
+spec:
+  clusterIP: None
+  selector:
+    app: llm-spark
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: llm-gateway
+  labels:
+    app: llm-gateway
+    app.kubernetes.io/part-of: llm
+spec:
+  # 1 réplique : chaque passerelle compte ses requêtes en vol de son côté.
+  # Avec N répliques, mettre GATEWAY_SLOTS_PER_BACKEND = --parallel / N.
+  # Point unique de défaillance : redémarrage en quelques secondes (binaire léger).
+  replicas: 1
+  selector:
+    matchLabels:
+      app: llm-gateway
+  template:
+    metadata:
+      labels:
+        app: llm-gateway
+    spec:
+      terminationGracePeriodSeconds: 120   # laisse finir les flux en cours
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: gateway
+          image: REGISTRY/llm-gateway:0.1.0
+          env:
+            - name: GATEWAY_BACKENDS
+              value: llm-spark-pods:8080
+            - name: GATEWAY_SLOTS_PER_BACKEND
+              value: "4"          # = --parallel du Deployment llm-spark / répliques passerelle
+            - name: GATEWAY_MAX_QUEUE
+              value: "64"
+            - name: GATEWAY_QUEUE_TIMEOUT_SECS
+              value: "60"
+            - name: GATEWAY_READ_TIMEOUT_SECS
+              value: "600"        # délai max sans octet reçu (réponse non streamée comprise)
+            - name: GATEWAY_MAX_BODY_BYTES
+              value: "33554432"   # 32 Mio (images base64 si --mmproj est activé)
+          ports:
+            - name: http
+              containerPort: 8080
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          resources:
+            requests:
+              cpu: 250m
+              memory: 64Mi
+            limits:
+              cpu: "1"
+              memory: 256Mi
+          livenessProbe:
+            httpGet:
+              path: /gateway/healthz
+              port: http
+            periodSeconds: 10
+          readinessProbe:
+            httpGet:
+              path: /gateway/readyz   # 503 tant qu'aucun pod llm-spark n'est connu
+              port: http
+            periodSeconds: 5
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: llm-gateway
+  labels:
+    app: llm-gateway
+spec:
+  selector:
+    app: llm-gateway
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http
+---
+apiVersion: route.openshift.io/v1
+kind: Route
+metadata:
+  name: llm-gateway
+  labels:
+    app: llm-gateway
+  annotations:
+    haproxy.router.openshift.io/timeout: 600s
+spec:
+  to:
+    kind: Service
+    name: llm-gateway
+  port:
+    targetPort: http
+  tls:
+    termination: edge
+    insecureEdgeTerminationPolicy: Redirect
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: llm-gateway-ingress
+spec:
+  podSelector:
+    matchLabels:
+      app: llm-gateway
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              policy-group.network.openshift.io/ingress: ""
+        - podSelector: {}
+      ports:
+        - protocol: TCP
+          port: 8080

@@ -1,0 +1,12 @@
+# Surcharge de local/compose-rpc.yaml : découpage « dense / experts » d'un modèle MoE.
+# Le coordinateur garde la partie dense (attention, normes, routeur) ; seuls les experts
+# (ffn_*_exps, l'essentiel des poids) partent sur les workers.
+#   MODEL=/models/granite-moe-1b-a400m-q4_k_m.gguf COORD_CPUS=2 \
+#     docker compose -f local/compose-rpc.yaml -f local/moe/experts-on-workers.yaml up -d
+# SPLIT_MODE=layer  : experts des couches 0-11 sur worker-0, 12-23 sur worker-1.
+# SPLIT_MODE=tensor : chaque tenseur d'experts est coupé entre les deux workers.
+services:
+  coordinator:
+    environment:
+      # Équivalent de -ot ; le nom du tampon « CPU » désigne la RAM du coordinateur.
+      LLAMA_ARG_OVERRIDE_TENSOR: 'blk\.[0-9]+\.(attn_.*|ffn_norm|ffn_gate_inp)\.=CPU'

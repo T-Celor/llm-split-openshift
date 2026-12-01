@@ -1,0 +1,107 @@
+# Approche A : N répliques identiques, chacune avec le modèle complet (Spark-X2.6-4B Q4_K_M).
+# Chaque pod sert --parallel 4 flux. Débit agrégé ≈ répliques × débit mesuré d'un pod.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: llm-spark
+  labels:
+    app: llm-spark
+    app.kubernetes.io/part-of: llm
+spec:
+  # Pas de "replicas" : le HPA (hpa.yaml) en est propriétaire ; un oc apply
+  # le remettrait sinon à la valeur du fichier. Sans HPA, la valeur par défaut est 1.
+  selector:
+    matchLabels:
+      app: llm-spark
+  template:
+    metadata:
+      labels:
+        app: llm-spark
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
+      topologySpreadConstraints:
+        # Répartir les pods sur des nœuds différents : la bande passante mémoire
+        # d'un nœud est partagée entre tous les pods qui y tournent.
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              app: llm-spark
+      containers:
+        - name: llama-server
+          image: REGISTRY/llama-cpp-rpc:b12858
+          args:
+            - -m
+            - /models/spark-x2.6-4b-q4_k_m.gguf
+            - --host
+            - 0.0.0.0
+            - --port
+            - "8080"
+            - --threads
+            - "4"            # = limite CPU, sinon throttling CFS
+            - --parallel
+            - "4"
+            - -c
+            - "16384"        # partagé entre les slots : 4 × 4096 tokens
+            - --jinja
+            - --temp
+            - "1.0"
+            - --top-p
+            - "0.95"
+            - --metrics      # /metrics Prometheus (pour KEDA / Prometheus Adapter)
+          ports:
+            - name: http
+              containerPort: 8080
+          env:
+            - name: HOME
+              value: /tmp
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          resources:
+            # requests == limits => QoS Guaranteed (CPU non partagé si CPU Manager static).
+            # La mémoire inclut le page cache du mmap du GGUF.
+            requests:
+              cpu: "4"
+              memory: 6Gi
+            limits:
+              cpu: "4"
+              memory: 6Gi
+          startupProbe:
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: 10
+            failureThreshold: 60     # jusqu'à 10 min pour charger le modèle
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: 30
+            timeoutSeconds: 10
+            failureThreshold: 5
+          volumeMounts:
+            - name: models
+              mountPath: /models
+              readOnly: true
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: models
+          persistentVolumeClaim:
+            claimName: llm-models
+            readOnly: true
+        - name: tmp
+          emptyDir: {}
